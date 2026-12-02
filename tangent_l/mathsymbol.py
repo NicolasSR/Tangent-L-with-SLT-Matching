@@ -12,6 +12,18 @@ mathvariant_flags_dict = {
     'fraktur': 'f'
 }
 
+short_pos_dict = {
+    'n': 'next',
+    'a': 'above',
+    'b': 'below',
+    'o': 'over',
+    'u': 'under',
+    'c': 'pre_above',
+    'd': 'pre_below',
+    'w': 'within',
+    'e': 'element'
+}
+
 # many changes throughout to encode simplified and more consistent node and edge structure. FWT
 
 class MathSymbol:
@@ -19,12 +31,12 @@ class MathSymbol:
     Symbol in a symbol tree
     """
 
-    def __init__(self, tag, next_elem=None, above=None, below=None, over=None, under=None, within=None,
+    def __init__(self, tag, next=None, above=None, below=None, over=None, under=None, within=None,
                  pre_above=None, pre_below=None, element=None, mathml=[]): # FWT
                  
         # todo: improve representation (and equivalences) by recognizing and preserving fence="true" and separator="true"
         self.tag = tag
-        self.next = next_elem
+        self.next = next
         self.above = above
         self.below = below
         self.over = over #FWT
@@ -806,18 +818,6 @@ class MathSymbol:
 
     @classmethod
     def fromstring(cls, slt_string):
-        short_pos_dict = {
-            'n': 'next_elem',
-            'a': 'above',
-            'b': 'below',
-            'o': 'over',
-            'u': 'under',
-            'c': 'pre_above',
-            'd': 'pre_below',
-            'w': 'within',
-            'e': 'element'
-        }
-
         def _fromstring_recursion(slt_string):
             count = 0
             children_dict = {}
@@ -840,7 +840,7 @@ class MathSymbol:
                     child_pos=slt_string[i+1]
 
             if children_dict:
-                tag_end = slt_string.find('[' if 'next_elem' in children_dict else ',')
+                tag_end = slt_string.find('[' if 'next' in children_dict else ',')
                 tag = slt_string[:tag_end]
                 return cls(tag, **children_dict)
             else:

@@ -7,6 +7,7 @@ Purpose: To test the convert of mathml to Tangent Tuples
 '''
 import unittest
 import os
+import xml.etree.ElementTree as ET
 
 WINDOWS = "nt"
 TESTFILES_DIR = "tangent_l/testFiles"
@@ -25,7 +26,8 @@ from tangent_l.convert import (
     PAYLOAD_DELIMITER as P_D
     )
 from tangent_l.mathsymbol import MathSymbol
-from tangent_l.matching import match_pattern_in_slt
+from tangent_l.matching import match_pattern_in_slt, get_path_to_match, get_submathsymbol_by_path
+from tangent_l.math_extractor import MathExtractor
 
 class TestBase(unittest.TestCase):
     def loadFile(self, math_file):
@@ -1122,6 +1124,81 @@ class TestSLTMatching(TestBase):
         self.assertEqual(expected_indices_list,matches_indices_list)
         self.assertEqual(expected_contents_list,matches_contents_list)
         self.assertEqual(expected_style_differences_list,style_differences_list)
+
+class TestMatchPathFinding(TestBase):
+    def setUp(self):
+        self.debug = True
+
+    def tearDown(self):
+        pass
+
+    def testUnifiedSymbolsTag(self):
+        doc_slt_str = "[S!δ[S!≤[F![S!&comma;],o[S!ν[S!h[S!/[S!12]],a[S!2]],b[S!min]],u[S!h[M!1x1[S!+[S!C[S!ν,a[S!2],b[S!max]]]],a[S!2],b[S!∞],w[S!‖[S!∇[S!ν[S!‖]]]]],a[S!2]]]]]"
+        match_indices = [(67, 73), (104, 141)]
+        result_path, result_num_siblings = get_path_to_match(match_indices, doc_slt_str)
+        self.assertEqual(result_path,'nnun')
+        self.assertEqual(result_num_siblings,0)
+
+    def testEoLSymbolFormatted(self):
+        doc_slt_str = "[V!v¡b[∈¡[V!X¡f,b[V!h¡]]],b[V!h¡]]"
+        match_indices = [(9, 14), (14, 23)]
+        result_path, result_num_siblings = get_path_to_match(match_indices, doc_slt_str)
+        self.assertEqual(result_path,'nn')
+        self.assertEqual(result_num_siblings,0)
+
+    def testShortFormattedNested(self):
+        doc_slt_str = "[(¡[V!σ¡[V!u¡b[&comma;¡[V!v¡b[)¡[+¡[(¡[V!ν¡b[V!∇¡[V!u¡b[&comma;¡[V!∇¡[V!v¡b[)¡[−¡[(¡[V!∇¡[V!u¡b[V!∇¡[V!ν¡[&comma;¡[V!v¡b[)¡[−¡[(¡[V!p¡[&comma;¡[V!∇¡[⋅¡[V!v¡b[)¡[=¡[(¡[V!f¡b[&comma;¡[V!v¡b[)¡[&comma;¡[(¡[V!q¡[&comma;¡[V!∇¡[⋅¡[V!u¡b[)¡[+¡[V!δ¡[&lsqb;¡[(¡[V!∇¡[V!q¡[&comma;¡[V!∇¡[V!p¡[+¡[V!σ¡[V!u¡b[−¡[N!2¡[V!∇¡[V!u¡b[V!∇¡[V!ν¡[)¡[+¡[M!1x1[&rsqb;¡[=¡[V!δ¡[(¡[V!f¡b[&comma;¡[V!∇¡[V!q¡[)¡],b[V!h¡]]]]]]]]],u[V!Γ¡],w[(¡[V!∇¡[V!q¡[×¡[V!n¡b[&comma;¡[V!ν¡[V!∇¡[×¡[V!u¡b[)¡],b[V!h¡]]]]]]]],b[V!h¡]]]]]]]]],b[V!h¡]],a[⊤¡]]]],b[V!h¡]]]],b[V!h¡]]]],b[V!h¡]]]]]]]],b[V!h¡]]]]],b[V!h¡]]]]],b[V!h¡]]]]]]],b[V!h¡]]]]],b[V!h¡]]]]],b[V!h¡]]]]],b[V!h¡]],a[⊤¡]]]]],b[V!h¡]]]],b[V!h¡]]]]]]],b[V!h¡]]],b[V!h¡]]]]"
+        match_indices = [(100, 105), (622, 623)]
+        result_path, result_num_siblings = get_path_to_match(match_indices, doc_slt_str)
+        self.assertEqual(result_path,'nnnnnnnnnnnnnnnnnnnn')
+        self.assertEqual(result_num_siblings,0)
+        match_indices = [(319, 324), (493, 494)]
+        result_path, result_num_siblings = get_path_to_match(match_indices, doc_slt_str)
+        self.assertEqual(result_path,'nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn')
+        self.assertEqual(result_num_siblings,0)
+        match_indices = [(441, 446), (475, 476)]
+        result_path, result_num_siblings = get_path_to_match(match_indices, doc_slt_str)
+        self.assertEqual(result_path,'nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnwnnnnnn')
+        self.assertEqual(result_num_siblings,0)
+
+    def testMultipleSiblings(self):
+        doc_slt_str = "[(¡[V!σ¡[V!u¡b[&comma;¡[V!v¡b[)¡[+¡[(¡[V!ν¡b[V!∇¡[V!u¡b[&comma;¡[V!∇¡[V!v¡b[)¡[−¡[(¡[V!∇¡[V!u¡b[V!∇¡[V!ν¡[&comma;¡[V!v¡b[)¡[−¡[(¡[V!p¡[&comma;¡[V!∇¡[⋅¡[V!v¡b[)¡[=¡[(¡[V!f¡b[&comma;¡[V!v¡b[)¡[&comma;¡[(¡[V!q¡[&comma;¡[V!∇¡[⋅¡[V!u¡b[)¡[+¡[V!δ¡[&lsqb;¡[(¡[V!∇¡[V!q¡[&comma;¡[V!∇¡[V!p¡[+¡[V!σ¡[V!u¡b[−¡[N!2¡[V!∇¡[V!u¡b[V!∇¡[V!ν¡[)¡[+¡[M!1x1[&rsqb;¡[=¡[V!δ¡[(¡[V!f¡b[&comma;¡[V!∇¡[V!q¡[)¡],b[V!h¡]]]]]]]]],u[V!Γ¡],w[(¡[V!∇¡[V!q¡[×¡[V!n¡b[&comma;¡[V!ν¡[V!∇¡[×¡[V!u¡b[)¡],b[V!h¡]]]]]]]],b[V!h¡]]]]]]]]],b[V!h¡]],a[⊤¡]]]],b[V!h¡]]]],b[V!h¡]]]],b[V!h¡]]]]]]]],b[V!h¡]]]]],b[V!h¡]]]]],b[V!h¡]]]]]]],b[V!h¡]]]]],b[V!h¡]]]]],b[V!h¡]]]]],b[V!h¡]],a[⊤¡]]]]],b[V!h¡]]]],b[V!h¡]]]]]]],b[V!h¡]]],b[V!h¡]]]]"
+        # query_pattern = "[V!∇¡[V!v¡b[)¡[−¡,?]],b[V!h¡]]]"
+        match_indices = [(64, 81), (641, 653)]
+        result_path, result_num_siblings = get_path_to_match(match_indices, doc_slt_str)
+        self.assertEqual(result_path,'nnnnnnnnnnnn')
+        self.assertEqual(result_num_siblings,3)
+
+class TestSubMathSymbolByPath(TestBase):
+    def setUp(self):
+        self.debug = True
+
+    def tearDown(self):
+        pass
+
+    def testSingleSymbol(self):
+        file_doc = os.path.join(os.getcwd(), TESTFILES_DIR, "test_slt_doc.xml")
+        mathml_doc = self.loadFile(file_doc)
+        doc_slt = get_slt_from_mathml(mathml_doc, as_string=False)
+        path = 'nnun'
+        sub_mathsymbol = get_submathsymbol_by_path(path, doc_slt)
+        self.assertEqual(sub_mathsymbol, doc_slt.next.next.under.next)
+        match_mathml = sub_mathsymbol.mathml
+        self.assertEqual(len(match_mathml), 1)
+        expected_id = "msubsup_15"
+        self.assertEqual(match_mathml[0].attrib['id'],expected_id)
+
+    def testSiblingSymbols(self):
+        file_doc = os.path.join(os.getcwd(), TESTFILES_DIR, "test_slt_doc.xml")
+        mathml_doc = self.loadFile(file_doc)
+        doc_slt = get_slt_from_mathml(mathml_doc, as_string=False)
+        path = 'nnunnn'
+        sub_mathsymbol = get_submathsymbol_by_path(path, doc_slt)
+        self.assertEqual(sub_mathsymbol,doc_slt.next.next.under.next.next.next)
+        match_mathml = sub_mathsymbol.mathml
+        self.assertEqual(len(match_mathml), 1)
+        expected_id = "mi_991"
+        self.assertEqual(match_mathml[0].attrib['id'], expected_id)
 
 if __name__ == "__main__":
     # import sys;sys.argv = ['', 'Test.testName']

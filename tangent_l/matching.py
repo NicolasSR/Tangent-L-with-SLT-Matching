@@ -1,6 +1,6 @@
 import re
 
-from tangent_l.mathsymbol import mathvariant_flags_dict
+from tangent_l.mathsymbol import mathvariant_flags_dict, short_pos_dict
 
 mathvariant_flags_str = ''.join(mathvariant_flags_dict.values())
 format_marker = '¡'
@@ -150,3 +150,56 @@ def match_pattern_in_slt(pattern, doc_slt, flexible_format=False):
             finished = True
         
     return matches_indices_list, matches_inner_content, matches_style_differences
+
+def get_path_to_match(match_indices_list, doc_slt_str: str):
+
+    num_siblings = 0
+    for section_indices in match_indices_list:
+        section_str = doc_slt_str[section_indices[0]:section_indices[1]]
+        if section_str[0] == '[':
+            section_str = section_str[1:]
+            while '[' in section_str:
+                i_l = section_str.find('[')
+                i_c = section_str.find(',')
+                if i_c==-1 or i_l < i_c:
+                    num_siblings += 1
+                    section_str = section_str[i_l+1:]
+                else:
+                    break
+        else:
+            break
+
+    match_init_index = match_indices_list[0][0]
+    path = ''
+    inv_string = doc_slt_str[:match_init_index][::-1]
+    rec_lim = 2*len(inv_string)
+    rec_count = 0
+    while inv_string != '' and rec_count<=rec_lim:
+        rec_count += 1
+        if inv_string[0] in short_pos_dict.keys() and inv_string[1]==',':
+            path = inv_string[0] + path
+        else:
+            path = 'n' + path
+        i_l = inv_string.find('[')
+        i_r = inv_string.find(']')
+        if i_r!=-1 and i_r < i_l:
+            inv_string = inv_string[i_r:]
+            p_count = 0
+            for i, c in enumerate(inv_string):
+                if c == '[':
+                    p_count -= 1
+                    if p_count == -1:
+                        break
+                elif c == ']':
+                    p_count += 1
+            inv_string = inv_string[i+1:]
+        else:
+            inv_string = inv_string[i_l+1:]
+            
+    return path, num_siblings
+
+def get_submathsymbol_by_path(path, doc_slt):
+    out_slt = doc_slt
+    for p in path:
+        out_slt = getattr(out_slt,short_pos_dict[p])
+    return out_slt
