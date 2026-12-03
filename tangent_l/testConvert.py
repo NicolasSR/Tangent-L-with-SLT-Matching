@@ -26,7 +26,12 @@ from tangent_l.convert import (
     PAYLOAD_DELIMITER as P_D
     )
 from tangent_l.mathsymbol import MathSymbol
-from tangent_l.matching import match_pattern_in_slt, get_path_to_match, get_submathsymbol_by_path
+from tangent_l.matching import (
+    match_pattern_in_slt,
+    get_path_to_match,
+    get_submathsymbol_by_path,
+    segment_doc_slt_with_query_slts_list
+    )
 from tangent_l.math_extractor import MathExtractor
 
 class TestBase(unittest.TestCase):
@@ -1199,6 +1204,165 @@ class TestSubMathSymbolByPath(TestBase):
         self.assertEqual(len(match_mathml), 1)
         expected_id = "mi_991"
         self.assertEqual(match_mathml[0].attrib['id'], expected_id)
+
+
+class TestStructreAndTagsFomString(TestBase):
+    def setUp(self):
+        self.debug = True
+
+    def tearDown(self):
+        pass
+
+    def testDoc(self):
+        doc_slt_str = "[V!δ[≤[F![&comma;],o[V!ν[V!h[/[N!12]],a[N!2]],b[V!min]],u[V!h[M!1x1[+[V!C[V!ν,a[N!2],b[V!max]]]],o[N!2],u[∞],w[‖[V!∇[V!ν[‖]]]]],a[N!2]]]]]"
+        results = MathSymbol.get_structure_and_tags_from_string(doc_slt_str)
+        expected_results = {
+            'tag': 'V!δ',
+            'next': {
+                'tag': '≤',
+                'next': {
+                    'tag': 'F!',
+                    'next': { 'tag': '&comma;' },
+                    'over': {
+                        'tag': 'V!ν',
+                        'next': {
+                            'tag': 'V!h',
+                            'next': {
+                                'tag': '/',
+                                'next': {
+                                    'tag': 'N!12'
+                                }
+                            },
+                            'above': { 'tag': 'N!2' }
+                        },
+                        'below': { 'tag': 'V!min' }
+                    },
+                    'under': {
+                        'tag': 'V!h',
+                        'next': {
+                            'tag': 'M!1x1',
+                            'next': {
+                                'tag': '+',
+                                'next': {
+                                    'tag': 'V!C',
+                                    'next': {
+                                        'tag': 'V!ν',
+                                        'above': { 'tag': 'N!2' },
+                                        'below': { 'tag': 'V!max' }
+                                    }
+                                }
+                            },
+                            'over': {'tag': 'N!2'},
+                            'under': {'tag': '∞'},
+                            'within': {
+                                'tag': '‖',
+                                'next': {
+                                    'tag': 'V!∇',
+                                    'next': {
+                                        'tag': 'V!ν',
+                                        'next': {'tag': '‖'}
+                                    }
+                                }
+                            }
+                        },
+                        'above': {'tag': 'N!2'}
+                    }
+                }
+            }
+        }
+        self.log(results)
+        self.assertEqual(results,expected_results)
+
+    def testPattern(self):
+        pattern_str = "[M!1x1,?,o[N!2],u[∞],w[‖[V!∇[V!ν[‖]]]]]"
+        results = MathSymbol.get_structure_and_tags_from_string(pattern_str)
+        expected_results = {
+            'tag': 'M!1x1',
+            'next': None,
+            'over': {'tag': 'N!2'},
+            'under': {'tag': '∞'},
+            'within': {
+                'tag': '‖',
+                'next': {
+                    'tag': 'V!∇',
+                    'next': {
+                        'tag': 'V!ν',
+                        'next': {
+                            'tag': '‖'
+                        }
+                    }
+                }
+            }
+        }
+        self.log(results)
+        self.assertEqual(results,expected_results)
+
+    def testPattern2(self):
+        pattern_str = "[M!1x1[V!h],o[N!2],u[∞],w[‖[V!∇[V!ν,?]]]]"
+        results = MathSymbol.get_structure_and_tags_from_string(pattern_str)
+        expected_results = {
+            'tag': 'M!1x1',
+            'next': {'tag': 'V!h'},
+            'over': {'tag': 'N!2'},
+            'under': {'tag': '∞'},
+            'within': {
+                'tag': '‖',
+                'next': {
+                    'tag': 'V!∇',
+                    'next': {
+                        'tag': 'V!ν',
+                        'next': None
+                    }
+                }
+            }
+        }
+        self.log(results)
+        self.assertEqual(results,expected_results)
+
+    def testPattern3(self):
+        pattern_str = "[M!1x1[V!h],o[N!2],u[∞],w[‖[V!∇,?,b[V!ν[‖]]]]]"
+        results = MathSymbol.get_structure_and_tags_from_string(pattern_str)
+        expected_results = {
+            'tag': 'M!1x1',
+            'next': {'tag': 'V!h'},
+            'over': {'tag': 'N!2'},
+            'under': {'tag': '∞'},
+            'within': {
+                'tag': '‖',
+                'next': {
+                    'tag': 'V!∇',
+                    'next': None,
+                    'below': {
+                        'tag': 'V!ν',
+                        'next': {'tag': '‖'}
+                    }
+                }
+            }
+        }
+        self.log(results)
+        self.assertEqual(results,expected_results)
+
+class TestSegmentDocSLTWithQuerySLTs(TestBase):
+    def setUp(self):
+        self.debug = True
+
+    def tearDown(self):
+        pass
+
+    def test1(self):
+        doc_slt_str = "[V!δ[≤[F![&comma;],o[V!ν[V!h[/[N!12]],a[N!2]],b[V!min]],u[V!h[M!1x1[+[V!C[V!ν,a[N!2],b[V!max]]]],o[N!2],u[∞],w[‖[V!∇[V!ν[‖]]]]],a[N!2]]]]]"
+        query_slts_list = [
+            "[M!1x1,o[N!2],u[∞],w[‖[V!∇[V!ν[‖]]]]]",
+            "[/[N!12]]",
+            "[‖[V!∇[V!ν[‖]]]]",
+            "[V!δ]"
+        ]
+        doc_slt = MathSymbol.fromstring(doc_slt_str)
+        segment_doc_slt_with_query_slts_list(query_slts_list, doc_slt)
+        results = doc_slt.tostring(include_equivalence_ids_list = True)
+        expected_results = "[V!δ::3.0::[≤::::[F!::::[&comma;::::],o[V!ν::::[V!h::::[/::1.0::[N!12::1.1::]],a[N!2::::]],b[V!min::::]],u[V!h::::[M!1x1::0.0::[+::::[V!C::::[V!ν::::,a[N!2::::],b[V!max::::]]]],o[N!2::0.1::],u[∞::0.2::],w[‖::0.3:2.0::[V!∇::0.4:2.1::[V!ν::0.5:2.2::[‖::0.6:2.3::]]]]],a[N!2::::]]]]]"
+        self.log(results)
+        self.assertEqual(results,expected_results)
 
 if __name__ == "__main__":
     # import sys;sys.argv = ['', 'Test.testName']

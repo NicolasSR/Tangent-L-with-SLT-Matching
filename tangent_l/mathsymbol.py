@@ -24,6 +24,8 @@ short_pos_dict = {
     'e': 'element'
 }
 
+unknown_next_marker = ',?'
+
 # many changes throughout to encode simplified and more consistent node and edge structure. FWT
 
 class MathSymbol:
@@ -46,6 +48,8 @@ class MathSymbol:
         self.pre_below = pre_below #FWT
         self.element = element # FWT
         self.mathml = mathml  #KMD
+
+        self.equivalence_ids_list = []  # Can host markers for the equivalence of this symbol towards other SLT symbols
 
     def get_symbols(self, label, window, unbounded=False):
         return MathSymbolIterator(self, label, window, unbounded=unbounded)
@@ -794,30 +798,32 @@ class MathSymbol:
         else:
             raise UnknownTagException(elem.tag)
 
-    def build_str(self, builder):  # added for building string representation (FWT)
+    def build_str(self, builder, include_equivalence_ids_list=False):  # added for building string representation (FWT)
         """
         Build string representation of symbol
         """
 
         builder.append('[')
         builder.append(self.tag)
+        if include_equivalence_ids_list:
+            builder.append('::'+':'.join(self.equivalence_ids_list)+'::')
         if self.next:
-            self.next.build_str(builder)
+            self.next.build_str(builder, include_equivalence_ids_list)
         for child, label in [(self.above, 'a'), (self.below, 'b'), (self.over, 'o'), (self.under, 'u'), 
                              (self.pre_above, 'c'), (self.pre_below, 'd'), (self.within, 'w'), (self.element, 'e')]:
             if child:
                 builder.append(','+label)
-                child.build_str(builder)
+                child.build_str(builder, include_equivalence_ids_list)
         builder.append(']')
 
-    def tostring(self):  # added to print out tree (FWT)
+    def tostring(self, include_equivalence_ids_list = False):  # added to print out tree (FWT)
         str = []
-        self.build_str(str)
+        self.build_str(str, include_equivalence_ids_list)
         
         return ''.join(str)
 
     @classmethod
-    def fromstring(cls, slt_string):
+    def apply_method_to_structure_and_tags_from_string(cls, return_method, slt_string):
         def _fromstring_recursion(slt_string):
             count = 0
             children_dict = {}
@@ -834,17 +840,33 @@ class MathSymbol:
                     elif count <0:
                         break
                 elif char == "," and count == 0:
-                    if slt_string[i+2] != '[':
+                    if slt_string[i:i+2] == unknown_next_marker:
+                        if return_method==cls:
+                            print(f"Cannot build a MathSymbol from a pattern with {unknown_next_marker} wildcards. Only SLTs accepted.")
+                            return None
+                        children_dict['next'] = None
+                    elif slt_string[i+2] != '[':
                         print(f"Wrong SLT structure after ','. Should be one character for relative position and '[' after. SLT fragment: {slt_string}")
                         return None
-                    child_pos=slt_string[i+1]
+                    else:
+                        child_pos=slt_string[i+1]
 
             if children_dict:
-                tag_end = slt_string.find('[' if 'next' in children_dict else ',')
+                i_b = slt_string.find('[')
+                i_c = slt_string.find(',')
+                if i_c!=-1 and i_b!=-1:
+                    tag_end = min(i_b, i_c)
+                elif i_c == -1:
+                    tag_end = i_b
+                elif i_b == -1:
+                    tag_end = i_c
+                else:
+                    print(f"SLT/pattern section with children has to contain either '[' or ','. Section: {slt_string}")
+                    return None
                 tag = slt_string[:tag_end]
-                return cls(tag, **children_dict)
+                return return_method(tag, **children_dict)
             else:
-                return cls(slt_string)
+                return return_method(slt_string)
                     
         if slt_string[0] == '[' and slt_string[-1] == ']':
             slt_string = slt_string[1:-1]
@@ -853,12 +875,29 @@ class MathSymbol:
             return None
         return _fromstring_recursion(slt_string)
 
+
+    @classmethod
+    def fromstring(cls, slt_string):
+        return cls.apply_method_to_structure_and_tags_from_string(cls, slt_string)
+    
+    @classmethod
+    def get_structure_and_tags_from_string(cls, slt_string):
+        def _get_tag_and_children_dict(tag, **kwargs):
+            out = {'tag':tag, **kwargs}
+            for kwarg_key, kwarg_item in kwargs.items():
+                if kwarg_key in short_pos_dict.values():
+                    out[kwarg_key] = kwarg_item
+                else:
+                    print(f"Unknown child position. Value {kwarg_key} is not within short_pos_dict's values.")
+            return out
+        return cls.apply_method_to_structure_and_tags_from_string(_get_tag_and_children_dict, slt_string)
+
     def get_exact_search_pattern(self, is_in_n_chain = True):
         s = "[" + self.tag
 
         if self.next is None:
             if is_in_n_chain:
-                s += ',?'
+                s += unknown_next_marker
         else:
             s += self.next.get_exact_search_pattern(is_in_n_chain)
 

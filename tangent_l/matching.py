@@ -1,11 +1,10 @@
 import re
 
-from tangent_l.mathsymbol import mathvariant_flags_dict, short_pos_dict
+from tangent_l.mathsymbol import MathSymbol, mathvariant_flags_dict, short_pos_dict, unknown_next_marker
 
 mathvariant_flags_str = ''.join(mathvariant_flags_dict.values())
 format_marker = '¡'
 format_split_re_pattern = re.compile(r"¡(["+mathvariant_flags_str+r"]*?)([\[\],])")
-unknown_next_marker = ',?'
 
 def match_pattern_in_slt(pattern, doc_slt, flexible_format=False):
 
@@ -195,7 +194,7 @@ def get_path_to_match(match_indices_list, doc_slt_str: str):
             inv_string = inv_string[i+1:]
         else:
             inv_string = inv_string[i_l+1:]
-            
+
     return path, num_siblings
 
 def get_submathsymbol_by_path(path, doc_slt):
@@ -203,3 +202,52 @@ def get_submathsymbol_by_path(path, doc_slt):
     for p in path:
         out_slt = getattr(out_slt,short_pos_dict[p])
     return out_slt
+
+
+
+def segment_doc_slt_with_query_slts_list(query_slt_strings_list, doc_slt: MathSymbol):
+
+    def subtree_segmenting(doc_slt):
+        found_subtree_match = False
+        for query_idx, query_slt_str in enumerate(query_slt_strings_list):
+            if query_slt_str[1:].startswith(doc_slt.tag):
+                def recursion_match_trees(sub_query_slt: MathSymbol, sub_doc_slt: MathSymbol, list_of_id_pointers, continues_n_chain= True):
+                    if sub_query_slt.tag != sub_doc_slt.tag:
+                        return False
+                    list_of_id_pointers.append(sub_doc_slt.equivalence_ids_list)
+                    for pos in short_pos_dict.values():
+                        query_child = getattr(sub_query_slt, pos)
+                        doc_child = getattr(sub_doc_slt, pos)
+                        if isinstance(query_child, MathSymbol) and isinstance(doc_child, MathSymbol):
+                            if pos == 'next' and continues_n_chain:
+                                still_n_chain = True
+                            else:
+                                still_n_chain = False
+                            if not recursion_match_trees(query_child, doc_child, list_of_id_pointers, continues_n_chain=still_n_chain):
+                                return False
+                        elif pos == 'next' and continues_n_chain and isinstance(doc_child, MathSymbol) and query_child is None:
+                            continue
+                        elif query_child is None and doc_child is None:
+                            continue
+                        else:
+                            return False
+                        
+                    return True
+
+                query_slt = MathSymbol.fromstring(query_slt_str)
+                id_pointers_list = []
+                if recursion_match_trees(query_slt, doc_slt, id_pointers_list):
+                    for subquery_idx, id_pointer in enumerate(id_pointers_list):
+                        id_pointer.append(str(query_idx)+'.'+str(subquery_idx))
+                    found_subtree_match = True
+
+        return found_subtree_match
+
+    def recursion_over_doc_tree(sub_doc_slt):
+        match = subtree_segmenting(sub_doc_slt)
+        for pos in short_pos_dict.values():
+            doc_child = getattr(sub_doc_slt, pos)
+            if isinstance(doc_child, MathSymbol):
+                recursion_over_doc_tree(doc_child)
+
+    recursion_over_doc_tree(doc_slt)
