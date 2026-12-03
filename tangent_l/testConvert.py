@@ -1360,7 +1360,23 @@ class TestSegmentDocSLTWithQuerySLTs(TestBase):
         doc_slt = MathSymbol.fromstring(doc_slt_str)
         segment_doc_slt_with_query_slts_list(query_slts_list, doc_slt)
         results = doc_slt.tostring(include_equivalence_ids_list = True)
-        expected_results = "[V!δ::3.0::[≤::::[F!::::[&comma;::::],o[V!ν::::[V!h::::[/::1.0::[N!12::1.1::]],a[N!2::::]],b[V!min::::]],u[V!h::::[M!1x1::0.0::[+::::[V!C::::[V!ν::::,a[N!2::::],b[V!max::::]]]],o[N!2::0.1::],u[∞::0.2::],w[‖::0.3:2.0::[V!∇::0.4:2.1::[V!ν::0.5:2.2::[‖::0.6:2.3::]]]]],a[N!2::::]]]]]"
+        expected_results = "[V!δ::3.0.0::[≤::::[F!::::[&comma;::::],o[V!ν::::[V!h::::[/::1.0.0::[N!12::1.0.1::]],a[N!2::::]],b[V!min::::]],u[V!h::::[M!1x1::0.0.0::[+::::[V!C::::[V!ν::::,a[N!2::::],b[V!max::::]]]],o[N!2::0.0.1::],u[∞::0.0.2::],w[‖::0.0.3:2.0.0::[V!∇::0.0.4:2.0.1::[V!ν::0.0.5:2.0.2::[‖::0.0.6:2.0.3::]]]]],a[N!2::::]]]]]"
+        self.log(results)
+        self.assertEqual(results,expected_results)
+
+    def test2(self):
+        doc_slt_str = "[V!δ[≤[F![&comma;],o[V!ν[V!h[/[N!12]],a[N!2]]],u[V!h[M!1x1[+[V!C[V!ν]]],o[N!2],u[∞],w[‖[V!∇[V!ν[‖]]]]],a[N!2]]]]]"
+        query_slts_list = [
+            "[M!1x1,o[N!2],u[∞],w[‖[V!∇[V!ν[‖]]]]]",
+            "[/[N!12]]",
+            "[‖[V!∇[V!ν[‖]]]]",
+            "[V!δ]",
+            "[V!ν]"
+        ]
+        doc_slt = MathSymbol.fromstring(doc_slt_str)
+        segment_doc_slt_with_query_slts_list(query_slts_list, doc_slt)
+        results = doc_slt.tostring(include_equivalence_ids_list = True)
+        expected_results = "[V!δ::3.0.0::[≤::::[F!::::[&comma;::::],o[V!ν::4.0.0::[V!h::::[/::1.0.0::[N!12::1.0.1::]],a[N!2::::]]],u[V!h::::[M!1x1::0.0.0::[+::::[V!C::::[V!ν::4.1.0::]]],o[N!2::0.0.1::],u[∞::0.0.2::],w[‖::0.0.3:2.0.0::[V!∇::0.0.4:2.0.1::[V!ν::0.0.5:2.0.2:4.2.0::[‖::0.0.6:2.0.3::]]]]],a[N!2::::]]]]]"
         self.log(results)
         self.assertEqual(results,expected_results)
 

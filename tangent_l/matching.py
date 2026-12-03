@@ -207,6 +207,8 @@ def get_submathsymbol_by_path(path, doc_slt):
 
 def segment_doc_slt_with_query_slts_list(query_slt_strings_list, doc_slt: MathSymbol):
 
+    queries_counter_dict = {q: 0 for q in range(len(query_slt_strings_list))}
+
     def subtree_segmenting(doc_slt):
         found_subtree_match = False
         for query_idx, query_slt_str in enumerate(query_slt_strings_list):
@@ -238,7 +240,8 @@ def segment_doc_slt_with_query_slts_list(query_slt_strings_list, doc_slt: MathSy
                 id_pointers_list = []
                 if recursion_match_trees(query_slt, doc_slt, id_pointers_list):
                     for subquery_idx, id_pointer in enumerate(id_pointers_list):
-                        id_pointer.append(str(query_idx)+'.'+str(subquery_idx))
+                        id_pointer.append(str(query_idx)+'.'+str(queries_counter_dict[query_idx])+'.'+str(subquery_idx))
+                    queries_counter_dict[query_idx]+=1
                     found_subtree_match = True
 
         return found_subtree_match
