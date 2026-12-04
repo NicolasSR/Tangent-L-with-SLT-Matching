@@ -95,7 +95,7 @@ class MathExtractor:
                 cmml_markup=math_root.find(".//annotation-xml[@encoding='MathML-Content']")
                 cmml_parent.remove(cmml_markup) # delete any Content MML
         pmml_markup.set('xmlns',"http://www.w3.org/1998/Math/MathML") # set the default namespace
-        return ET.tostring(pmml_markup)
+        return ET.tostring(pmml_markup, encoding='unicode')
 
     @classmethod
     def convert_to_mathsymbol(cls, elem, ignore_formatting = True, unify_symbol_tags = False):

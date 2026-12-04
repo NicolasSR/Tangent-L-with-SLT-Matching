@@ -33,6 +33,7 @@ from tangent_l.matching import (
     segment_doc_slt_with_query_slts_list
     )
 from tangent_l.math_extractor import MathExtractor
+from tangent_l.mathml_macros import apply_single_macro_in_mathml
 
 class TestBase(unittest.TestCase):
     def loadFile(self, math_file):
@@ -1379,6 +1380,32 @@ class TestSegmentDocSLTWithQuerySLTs(TestBase):
         expected_results = "[V!δ::3.0.0::[≤::::[F!::::[&comma;::::],o[V!ν::4.0.0::[V!h::::[/::1.0.0::[N!12::1.0.1::]],a[N!2::::]]],u[V!h::::[M!1x1::0.0.0::[+::::[V!C::::[V!ν::4.1.0::]]],o[N!2::0.0.1::],u[∞::0.0.2::],w[‖::0.0.3:2.0.0::[V!∇::0.0.4:2.0.1::[V!ν::0.0.5:2.0.2:4.2.0::[‖::0.0.6:2.0.3::]]]]],a[N!2::::]]]]]"
         self.log(results)
         self.assertEqual(results,expected_results)
+
+class TestSingleMacroInMathML(TestBase):
+    def setUp(self):
+        self.debug = True
+
+    def tearDown(self):
+        pass
+
+    def test1(self):
+        file_doc = os.path.join(os.getcwd(), TESTFILES_DIR, "test_slt_doc.xml")
+        mathml_doc = self.loadFile(file_doc)
+        doc_slt, pmml = get_slt_from_mathml(mathml_doc, as_string=False, ignore_formatting=True, output_pmml=True, unify_symbol_tags=False)
+        query_slts_list = [
+            "[M!1x1,o[N!2],u[∞],w[‖[V!∇[V!ν[‖]]]]]",
+            "[/[N!12]]",
+            "[‖[V!∇[V!ν[‖]]]]",
+            "[V!δ]",
+            "[V!ν]"
+        ]
+        segment_doc_slt_with_query_slts_list(query_slts_list, doc_slt)
+        result = apply_single_macro_in_mathml('1.0', doc_slt, pmml)
+        self.log(result)
+        self.assertIn('<mi id="mo_2">::Macro:1.0::</mi>', result)
+        self.assertNotIn('<mo id="mo_2" stretchy="false">', result)
+        self.assertNotIn('<mn id="mn_2">12</mn>', result)
+
 
 if __name__ == "__main__":
     # import sys;sys.argv = ['', 'Test.testName']
