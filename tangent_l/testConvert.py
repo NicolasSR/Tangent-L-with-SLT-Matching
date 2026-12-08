@@ -1500,6 +1500,27 @@ class TestMacrosInMathML(TestBase):
         self.assertNotIn('<mo id="mo_4" stretchy="false">‖</mo>', result_mathml)
         self.assertEqual(result_conflicted_macro_ids, set(['4.0']))
 
+    def testSubSup(self):
+        file_doc = os.path.join(os.getcwd(), TESTFILES_DIR, "test_slt_doc.xml")
+        mathml_doc = self.loadFile(file_doc)
+        doc_slt, pmml = get_slt_from_mathml(mathml_doc, as_string=False, ignore_formatting=True, output_pmml=True, unify_symbol_tags=False)
+        query_slts_list = [
+            "[V!h,a[N!2]]"
+        ]
+        segment_doc_slt_with_query_slts_list(query_slts_list, doc_slt)
+        result_mathml, result_conflicted_macro_ids = apply_all_macros_in_mathml(doc_slt, pmml)
+        self.log(result_mathml)
+        self.log(result_conflicted_macro_ids)
+        self.assertIn('<mi id="msup_95">::Macro:0.0::</mi>', result_mathml)
+        self.assertIn('<mi id="msup_96">::Macro:0.1::</mi>', result_mathml)
+        self.assertNotIn('<msup id="msup_95">', result_mathml)
+        self.assertNotIn('<mi id="mi_987">h</mi>', result_mathml)
+        self.assertNotIn('<mn id="mn_1">2</mn>', result_mathml)
+        self.assertNotIn('<msup id="msup_96">', result_mathml)
+        self.assertNotIn('<mi id="mi_988">h</mi>', result_mathml)
+        self.assertNotIn('<mn id="mn_3">2</mn>', result_mathml)
+        self.assertEqual(result_conflicted_macro_ids, set())
+
 
 if __name__ == "__main__":
     # import sys;sys.argv = ['', 'Test.testName']

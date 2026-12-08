@@ -2,6 +2,55 @@ import xml.etree.ElementTree as ET
 
 from tangent_l.mathsymbol import MathSymbol, short_pos_dict
 
+    
+def clean_empty_sub_sup(root):
+    # Given a mathml ET tree, check cases where a sub / sup / subsup element is empty (or with empty row elements)
+
+    def _remove_empty_element(elem):
+        parent = elem.getparent()
+        if parent is not None:
+            parent.remove(elem)
+
+    def _turn_elem_into_macro(elem, macro_text):
+        namespace_end = elem.tag.rfind('}')
+        elem.tag = elem.tag[:namespace_end+1]+'mi' if namespace_end!=-1 else 'mi'
+        tail = elem.tail
+        mathml_id = elem.attrib['id']
+        elem.clear()
+        elem.set('id', mathml_id)
+        elem.text = macro_text
+        elem.tail = tail
+
+    for tag in ['msub', 'msup', 'msubsup']:
+        candidate_elements = root.findall(f'.//m:{tag}', namespaces={'m': 'http://www.w3.org/1998/Math/MathML'})
+        for elem in candidate_elements:
+            if len(elem) == 0:
+                _remove_empty_element(elem)
+
+            # TODO Deal with possible nested row elements
+            possible_macro_text = elem[0].text
+            empty_first_row = False
+            if elem[0].tag.endswith('row'):
+                if len(elem[0]) == 0:
+                    empty_first_row = True
+                elif len(elem[0]) == 1:
+                    possible_macro_text = elem[0][0].text
+
+            no_sub_sup = True
+            for sub_elem in elem[1:]:
+                if not sub_elem.tag.endswith('row'):
+                    no_sub_sup = False
+                    break
+                if sub_elem.tag.endswith('row') and len(sub_elem) > 0:
+                    no_sub_sup = False
+                    break
+
+            if empty_first_row and no_sub_sup:
+                _remove_empty_element(elem)
+            elif "::Macro:" in possible_macro_text and no_sub_sup:
+                _turn_elem_into_macro(elem, possible_macro_text)
+    
+    return root
 
 def apply_single_macro_in_mathml(macro_id, doc_slt: MathSymbol, doc_mathml_str):
     parser = ET.XMLParser(encoding="utf-8")
@@ -38,6 +87,7 @@ def apply_single_macro_in_mathml(macro_id, doc_slt: MathSymbol, doc_mathml_str):
                 recursion_over_doc_tree(doc_child)
 
     recursion_over_doc_tree(doc_slt)
+    root = clean_empty_sub_sup(root)
 
     return ET.tostring(root, encoding='unicode')
 
@@ -83,5 +133,6 @@ def apply_all_macros_in_mathml(doc_slt: MathSymbol, doc_mathml_str, macros_to_ig
                 recursion_over_doc_tree(doc_child)
 
     recursion_over_doc_tree(doc_slt)
+    root = clean_empty_sub_sup(root)
 
     return ET.tostring(root, encoding='unicode'), conflicted_macro_ids
