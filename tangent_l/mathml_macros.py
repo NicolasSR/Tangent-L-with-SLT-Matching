@@ -21,8 +21,11 @@ def clean_empty_sub_sup(root):
         elem.text = macro_text
         elem.tail = tail
 
+    namespace_end = root.tag.rfind('}')
+    namespace = root.tag[:namespace_end+1] if namespace_end!=-1 else ''
+
     for tag in ['msub', 'msup', 'msubsup']:
-        candidate_elements = root.findall(f'.//m:{tag}', namespaces={'m': 'http://www.w3.org/1998/Math/MathML'})
+        candidate_elements = root.findall(f'.//{namespace+tag}')
         for elem in candidate_elements:
             if len(elem) == 0:
                 _remove_empty_element(elem)
