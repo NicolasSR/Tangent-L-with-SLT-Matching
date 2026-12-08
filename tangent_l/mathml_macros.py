@@ -7,7 +7,8 @@ def clean_empty_sub_sup(root):
     # Given a mathml ET tree, check cases where a sub / sup / subsup element is empty (or with empty row elements)
 
     def _remove_empty_element(elem):
-        parent = elem.getparent()
+        elem_id = elem.attrib['id']
+        parent = root.find(f".//*[@id='{elem_id}']/..")
         if parent is not None:
             parent.remove(elem)
 

@@ -33,7 +33,7 @@ from tangent_l.matching import (
     segment_doc_slt_with_query_slts_list
     )
 from tangent_l.math_extractor import MathExtractor
-from tangent_l.mathml_macros import apply_single_macro_in_mathml, apply_all_macros_in_mathml
+from tangent_l.mathml_macros import apply_single_macro_in_mathml, apply_all_macros_in_mathml, clean_empty_sub_sup
 
 class TestBase(unittest.TestCase):
     def loadFile(self, math_file):
@@ -1520,6 +1520,33 @@ class TestMacrosInMathML(TestBase):
         self.assertNotIn('<mi id="mi_988">h</mi>', result_mathml)
         self.assertNotIn('<mn id="mn_3">2</mn>', result_mathml)
         self.assertEqual(result_conflicted_macro_ids, set())
+
+class TestCleanEmptySubSup(TestBase):
+    def setUp(self):
+        self.debug = True
+
+    def tearDown(self):
+        pass
+
+    def testEmptySub(self):
+        mathml = """<math altimg="si71.svg">
+                        <mrow>
+                            <mi id="mi_984">δ</mi>
+                            <msub id="msub_259">
+                                <mrow>
+                                </mrow>
+                                <mrow>
+                                </mrow>
+                            </msub>
+                        </mrow>
+                    </math>"""
+        parser = ET.XMLParser(encoding="utf-8")
+        root = ET.fromstring(mathml, parser=parser)
+        root = clean_empty_sub_sup(root)
+        result = ET.tostring(root, encoding='unicode')
+        self.log(result)
+        self.assertIn('<mi id="mi_984">δ</mi>', result)
+        self.assertNotIn('<msub id="msub_259">', result)
 
 
 if __name__ == "__main__":
