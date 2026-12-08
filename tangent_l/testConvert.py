@@ -33,7 +33,7 @@ from tangent_l.matching import (
     segment_doc_slt_with_query_slts_list
     )
 from tangent_l.math_extractor import MathExtractor
-from tangent_l.mathml_macros import apply_single_macro_in_mathml
+from tangent_l.mathml_macros import apply_single_macro_in_mathml, apply_all_macros_in_mathml
 
 class TestBase(unittest.TestCase):
     def loadFile(self, math_file):
@@ -1405,6 +1405,100 @@ class TestSingleMacroInMathML(TestBase):
         self.assertIn('<mi id="mo_2">::Macro:1.0::</mi>', result)
         self.assertNotIn('<mo id="mo_2" stretchy="false">', result)
         self.assertNotIn('<mn id="mn_2">12</mn>', result)
+
+class TestMacrosInMathML(TestBase):
+    def setUp(self):
+        self.debug = True
+
+    def tearDown(self):
+        pass
+
+    def test1(self):
+        file_doc = os.path.join(os.getcwd(), TESTFILES_DIR, "test_slt_doc.xml")
+        mathml_doc = self.loadFile(file_doc)
+        doc_slt, pmml = get_slt_from_mathml(mathml_doc, as_string=False, ignore_formatting=True, output_pmml=True, unify_symbol_tags=False)
+        query_slts_list = [
+            "[M!1x1,o[N!2],u[∞],w[‖[V!∇[V!ν[‖]]]]]",
+            "[/[N!12]]",
+            "[‖[V!∇[V!ν[‖]]]]",
+            "[V!δ]",
+            "[V!ν]"
+        ]
+        segment_doc_slt_with_query_slts_list(query_slts_list, doc_slt)
+        result_mathml, result_conflicted_macro_ids = apply_all_macros_in_mathml(doc_slt, pmml)
+        self.log(result_mathml)
+        self.log(result_conflicted_macro_ids)
+        self.assertIn('<mi id="mi_984">::Macro:3.0::</mi>', result_mathml)
+        self.assertIn('<mi id="mo_2">::Macro:1.0::</mi>', result_mathml)
+        self.assertIn('<mi id="msubsup_15">::Macro:0.0::</mi>', result_mathml)
+        self.assertNotIn('<mi id="mi_984">δ</mi>', result_mathml)
+        self.assertNotIn('<mo id="mo_2" stretchy="false">', result_mathml)
+        self.assertNotIn('<mn id="mn_2">12</mn>', result_mathml)
+        self.assertNotIn('<msubsup id="msubsup_15">', result_mathml)
+        self.assertNotIn('<mo id="mo_3" stretchy="false">‖</mo>', result_mathml)
+        self.assertNotIn('<mi mathvariant="normal" id="mi_989">∇</mi>', result_mathml)
+        self.assertNotIn('<mi id="mi_990" mathvariant="bold">ν</mi>', result_mathml)
+        self.assertNotIn('<mo id="mo_4" stretchy="false">‖</mo>', result_mathml)
+        self.assertNotIn('<mo id="mo_5">∞</mo>', result_mathml)
+        self.assertNotIn('<mn id="mn_4">2</mn>', result_mathml)
+        self.assertEqual(result_conflicted_macro_ids, set(['2.0', '4.0']))
+
+    def test2(self):
+        file_doc = os.path.join(os.getcwd(), TESTFILES_DIR, "test_slt_doc.xml")
+        mathml_doc = self.loadFile(file_doc)
+        doc_slt, pmml = get_slt_from_mathml(mathml_doc, as_string=False, ignore_formatting=True, output_pmml=True, unify_symbol_tags=False)
+        query_slts_list = [
+            "[M!1x1,o[N!2],u[∞],w[‖[V!∇[V!ν[‖]]]]]",
+            "[/[N!12]]",
+            "[‖[V!∇[V!ν[‖]]]]",
+            "[V!δ]",
+            "[V!ν]"
+        ]
+        segment_doc_slt_with_query_slts_list(query_slts_list, doc_slt)
+        result_mathml, result_conflicted_macro_ids = apply_all_macros_in_mathml(doc_slt, pmml, macros_to_ignore=['2.0','4.0'])
+        self.log(result_mathml)
+        self.log(result_conflicted_macro_ids)
+        self.assertIn('<mi id="mi_984">::Macro:3.0::</mi>', result_mathml)
+        self.assertIn('<mi id="mo_2">::Macro:1.0::</mi>', result_mathml)
+        self.assertIn('<mi id="msubsup_15">::Macro:0.0::</mi>', result_mathml)
+        self.assertNotIn('<mi id="mi_984">δ</mi>', result_mathml)
+        self.assertNotIn('<mo id="mo_2" stretchy="false">', result_mathml)
+        self.assertNotIn('<mn id="mn_2">12</mn>', result_mathml)
+        self.assertNotIn('<msubsup id="msubsup_15">', result_mathml)
+        self.assertNotIn('<mo id="mo_3" stretchy="false">‖</mo>', result_mathml)
+        self.assertNotIn('<mi mathvariant="normal" id="mi_989">∇</mi>', result_mathml)
+        self.assertNotIn('<mi id="mi_990" mathvariant="bold">ν</mi>', result_mathml)
+        self.assertNotIn('<mo id="mo_4" stretchy="false">‖</mo>', result_mathml)
+        self.assertNotIn('<mo id="mo_5">∞</mo>', result_mathml)
+        self.assertNotIn('<mn id="mn_4">2</mn>', result_mathml)
+        self.assertEqual(result_conflicted_macro_ids, set())
+
+    def test3(self):
+        file_doc = os.path.join(os.getcwd(), TESTFILES_DIR, "test_slt_doc.xml")
+        mathml_doc = self.loadFile(file_doc)
+        doc_slt, pmml = get_slt_from_mathml(mathml_doc, as_string=False, ignore_formatting=True, output_pmml=True, unify_symbol_tags=False)
+        query_slts_list = [
+            "[M!1x1,o[N!2],u[∞],w[‖[V!∇[V!ν[‖]]]]]",
+            "[/[N!12]]",
+            "[‖[V!∇[V!ν[‖]]]]",
+            "[V!δ]",
+            "[V!ν]"
+        ]
+        segment_doc_slt_with_query_slts_list(query_slts_list, doc_slt)
+        result_mathml, result_conflicted_macro_ids = apply_all_macros_in_mathml(doc_slt, pmml, macros_to_ignore=['0.0'])
+        self.log(result_mathml)
+        self.log(result_conflicted_macro_ids)
+        self.assertIn('<mi id="mi_984">::Macro:3.0::</mi>', result_mathml)
+        self.assertIn('<mi id="mo_2">::Macro:1.0::</mi>', result_mathml)
+        self.assertIn('<mi id="mo_3">::Macro:2.0::</mi>', result_mathml)
+        self.assertNotIn('<mi id="mi_984">δ</mi>', result_mathml)
+        self.assertNotIn('<mo id="mo_2" stretchy="false">', result_mathml)
+        self.assertNotIn('<mn id="mn_2">12</mn>', result_mathml)
+        self.assertNotIn('<mo id="mo_3" stretchy="false">‖</mo>', result_mathml)
+        self.assertNotIn('<mi mathvariant="normal" id="mi_989">∇</mi>', result_mathml)
+        self.assertNotIn('<mi id="mi_990" mathvariant="bold">ν</mi>', result_mathml)
+        self.assertNotIn('<mo id="mo_4" stretchy="false">‖</mo>', result_mathml)
+        self.assertEqual(result_conflicted_macro_ids, set(['4.0']))
 
 
 if __name__ == "__main__":
