@@ -59,7 +59,8 @@ def clean_empty_sub_sup(root):
 def apply_single_macro_in_mathml(macro_id, doc_slt: MathSymbol, doc_mathml_str):
     parser = ET.XMLParser(encoding="utf-8")
     root = ET.fromstring(doc_mathml_str, parser=parser)
-    def recursion_over_doc_tree(sub_doc_slt):
+
+    def recursion_over_doc_tree(sub_doc_slt, macro_root_elem = None):
         for sub_query_id in sub_doc_slt.equivalence_ids_list:
             if sub_query_id.startswith(macro_id):
                 if len(sub_doc_slt.mathml)!=1:
@@ -79,16 +80,19 @@ def apply_single_macro_in_mathml(macro_id, doc_slt: MathSymbol, doc_mathml_str):
                     target_element.set('id', mathml_id)
                     target_element.text = f"::Macro:{macro_id}::"
                     target_element.tail = tail
+                    macro_root_elem = target_element
                 else:
                     target_parent_element = root.find(f".//*[@id='{mathml_id}']/..")
                     if target_parent_element is not None:
                         target_element = target_parent_element.find(f".//*[@id='{mathml_id}']")
                         target_parent_element.remove(target_element)
+                        orig_id = macro_root_elem.attrib['id']
+                        macro_root_elem.set('id', orig_id+'-'+mathml_id)
 
         for pos in short_pos_dict.values():
             doc_child = getattr(sub_doc_slt, pos)
             if isinstance(doc_child, MathSymbol):
-                recursion_over_doc_tree(doc_child)
+                recursion_over_doc_tree(doc_child, macro_root_elem)
 
     recursion_over_doc_tree(doc_slt)
     root = clean_empty_sub_sup(root)
@@ -100,6 +104,7 @@ def apply_all_macros_in_mathml(doc_slt: MathSymbol, doc_mathml_str, macros_to_ig
     parser = ET.XMLParser(encoding="utf-8")
     root = ET.fromstring(doc_mathml_str, parser=parser)
     conflicted_macro_ids = set()
+    macro_roots_dict = dict()
     def recursion_over_doc_tree(sub_doc_slt):
         for sub_query_id in sub_doc_slt.equivalence_ids_list:
             macro_id = '.'.join(sub_query_id.split('.')[:2])
@@ -125,11 +130,14 @@ def apply_all_macros_in_mathml(doc_slt: MathSymbol, doc_mathml_str, macros_to_ig
                     target_element.set('id', mathml_id)
                     target_element.text = f"::Macro:{macro_id}::"
                     target_element.tail = tail
+                    macro_roots_dict[macro_id] = target_element
                 else:
                     target_parent_element = root.find(f".//*[@id='{mathml_id}']/..")
                     if target_parent_element is not None:
                         target_element = target_parent_element.find(f".//*[@id='{mathml_id}']")
                         target_parent_element.remove(target_element)
+                        orig_id = macro_roots_dict[macro_id].attrib['id']
+                        macro_roots_dict[macro_id].set('id', orig_id+'-'+mathml_id)
 
         for pos in short_pos_dict.values():
             doc_child = getattr(sub_doc_slt, pos)
